@@ -372,8 +372,10 @@ internal static class ImeSession
         if (vk is VirtualKeys.Kana or VirtualKeys.Convert or VirtualKeys.NonConvert && plain)
         {
             if (HandleRoleKey(state, env, vk) is { } role) return role;
-            // 入力中の無変換・かなは、英数キーと同じく確定してから英数・日本語にする。入力中の変換は変換ボックスのキー
-            // (かなをアプリに通すと、Mac の JIS かなキーは空白の文字を持つので、確定した後に空白が入る)
+            // 日本語で入力中のかなは、もう日本語なので何もしない (確定もしない。Mozc の Mac 版と同じ)。
+            // アプリにも通さない (Mac の JIS かなキーは空白の文字を持つので、通すと空白が入る)
+            if (composing && vk == VirtualKeys.Kana && !Direct(state)) return Unchanged(state, env) with { Consumed = true };
+            // 入力中の無変換は、英数キーと同じく確定してから英数にする。英数の判定中のかなは、確定してから日本語にする。入力中の変換は変換ボックスのキー
             var switches = composing ? vk is VirtualKeys.NonConvert or VirtualKeys.Kana : !(vk == VirtualKeys.Convert && ShowsJapanese(state, before) && field?.Selection is { Length: > 0 });
             if (switches && !IsThumbKey(state, vk, settings))
             {
@@ -756,7 +758,7 @@ internal static class ImeSession
         // 無変換でのカタカナ切り替えは、役割を分ける設定が OFF でも働く (CompositionController 側で NonConvertCyclesKana を見る)
         var settings = env.App;
         if (!(settings.SeparateKeyRoles || vk == VirtualKeys.NonConvert && settings.NonConvertCyclesKana)) return null;
-        // 設定「ひらがな/カタカナ キーは日本語にするだけ」: かなキーは役割を分けず、確定して日本語にする
+        // 設定「ひらがな/カタカナ キーは日本語にするだけ」: かなキーは役割を分けない (入力中は何もしない)
         if (vk == VirtualKeys.Kana && settings.KanaKeyOnlySwitchesMode) return null;
         if (!CompositionController.IsComposing(state.Composition) || Direct(state)) return null;
         return ComposeKey(state, env, vk, null, false, false, false, false);

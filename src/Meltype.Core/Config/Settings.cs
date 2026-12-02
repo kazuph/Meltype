@@ -434,7 +434,7 @@ public sealed class Settings
     public bool SeparateKeyRoles { get; set; }
 
     [Category("8. キー操作"), DisplayName("ひらがな/カタカナ キーは日本語にするだけ"),
-     Description("「入力中のキーの役割を分ける」が ON でも、入力中のひらがな/カタカナ キーで ひらがな ⇔ カタカナ を切り替えません。入力中の内容を確定して、日本語入力にします (英数キーと同じ動き)。Mac の「かな」キーを、日本語に切り替えるキーとして使うときに。")]
+     Description("「入力中のキーの役割を分ける」が ON でも、入力中のひらがな/カタカナ キーで ひらがな ⇔ カタカナ を切り替えません。入力中・変換中に押しても何もしません (確定もしません)。何も打っていないときは、今までどおり日本語入力にします。Mac の「かな」キーを、日本語に切り替えるキーとして使うときに。")]
     public bool KanaKeyOnlySwitchesMode { get; set; }
 
     [Category("8. キー操作"), DisplayName("無変換でカタカナを切り替える"), Platforms(Platform.Windows | Platform.Linux),

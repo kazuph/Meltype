@@ -481,30 +481,34 @@ internal static class ImeContractTests
         var kana = front.Key(VirtualKeys.Kana);
         Assert.True(front.Open && Japanese(kana), "かなで日本語\n" + front.Trace);
         Assert.True(!Indicator(front.Key(VirtualKeys.Kana)), "変わらなければ表示しない\n" + front.Trace);
-        // 入力中のかなは、英数キーと同じく確定してから日本語にする。アプリに通さない (Mac の JIS かなキーは空白の文字を持ち、通すと空白が入る)
+        // 日本語で入力中のかなは何もしない。確定せず、アプリにも通さない (Mac の JIS かなキーは空白の文字を持ち、通すと空白が入る)
         front.Type("ka");
         var composingKana = front.Key(VirtualKeys.Kana);
         Assert.True(Consumed(composingKana) && front.Open, "入力中のかなはアプリに通さない\n" + front.Trace);
-        Assert.Equal("かか", front.Document, "入力中のかなは確定してから\n" + front.Trace);
-        // 変換中のかなは、選んでいる候補のまま確定する (読みに戻さない)
+        Assert.True(front.Document == "か" && front.Composition["t1"] is not null, "入力中のかなは確定しない\n" + front.Trace);
+        front.Key('\n');
+        Assert.Equal("かか", front.Document, "確定は Enter\n" + front.Trace);
+        // 変換中のかなも何もしない (選んでいる候補のまま、読みに戻さない)
         front.Type("kyou");
         var shown = front.Key(VirtualKeys.Convert).GetProperty("result").GetProperty("view").GetProperty("text").GetString()!;
         Assert.True(shown != "きょう", "変換している\n" + front.Trace);
-        Assert.True(Consumed(front.Key(VirtualKeys.Kana)) && front.Open, "変換中のかなもアプリに通さない\n" + front.Trace);
-        Assert.Equal("かか" + shown, front.Document, "変換中のかなは候補のまま確定\n" + front.Trace);
+        Assert.True(Consumed(front.Key(VirtualKeys.Kana)) && front.Open && front.Document == "かか" && front.Composition["t1"] == shown, "変換中のかなは確定せず、表示もそのまま\n" + front.Trace);
+        front.Key('\n');
+        Assert.Equal("かか" + shown, front.Document, "候補のまま Enter で確定\n" + front.Trace);
     }
 
     [Test]
     public static void KanaKeyOnlySwitchesMode_KeepsKanaOutOfTheKeyRoles()
     {
-        // 「入力中のキーの役割を分ける」が ON でも、かなキーは確定して日本語にするだけ (ひらがな ⇔ カタカナにしない)
+        // 「入力中のキーの役割を分ける」が ON でも、入力中のかなキーは何もしない (ひらがな ⇔ カタカナにしない・確定しない)
         var front = new Front();
         front.Settings.SeparateKeyRoles = true;
         front.Settings.KanaKeyOnlySwitchesMode = true;
         front.Type("ka");
         var kana = front.Key(VirtualKeys.Kana);
-        Assert.True(Consumed(kana) && front.Open, "かなはアプリに通さず日本語のまま\n" + front.Trace);
-        Assert.Equal("か", front.Document, "カタカナにせず、確定する\n" + front.Trace);
+        Assert.True(Consumed(kana) && front.Open && front.Document == "", "かなはアプリに通さず、確定もしない\n" + front.Trace);
+        front.Key('\n');
+        Assert.Equal("か", front.Document, "カタカナにしない\n" + front.Trace);
         // ほかのキーの役割は分けたまま (無変換は英字にする)
         front.Type("ka");
         var role = front.Key(VirtualKeys.NonConvert);
