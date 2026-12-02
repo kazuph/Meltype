@@ -204,6 +204,13 @@ internal static class CompositionKeys
                 CompositionText.FixTypos(input.Text, env);
                 CompositionConversion.StartConversion(state, input, env, ConversionTrigger.Space, preferJapanese: true);
                 return;
+            case VirtualKeys.Space when env.Settings.SpaceInEnglishInput && scene is CompositionScene.Typing && !CompositionLifecycle.IsProtectedInput(scene) &&
+                                        SpaceEndsEnglishWord(input, env):
+                // 設定「英語の入力中の Space は空白にする」: 英語と判定した語で終わっているなら、確定せずに半角空白を入力中に足す
+                // (Google 日本語入力の英字入力と同じ。続けて打った語とまとめて Enter で確定する)
+                CompositionText.FixTypos(input.Text, env);
+                CompositionText.Append(input.Text, env, ' ');
+                return;
             case VirtualKeys.Space when env.Settings.SeparateKeyRoles && !CompositionLifecycle.IsProtectedInput(scene):
                 // 設定「入力中のキーの役割を分ける」: Space は英語・日本語の判定にかかわらず候補を開く (英字のまま確定して空白を入れない)。
                 // 英字で見えている語も、英字を最初の候補に残し、ローマ字として読めれば日本語の候補も選べる (issue #199)
@@ -510,6 +517,21 @@ internal static class CompositionKeys
     /// 例: hello (英語と判定) → true、kana → false。Tab で変換を始めるかの判定にも使う。
     /// </summary>
     private static bool SpaceCommitsAsEnglish(CompositionInput input, CompositionEnv env) => SpaceCommitsAlphanumeric(input, env) || CompositionCommit.EndsWithEnglish(input, env) || SpaceCommitsAutoEnglish(input, env);
+
+    /// <summary>
+    /// Space を押したとき、変換せずに英語として確定する語で終わっているか (Space の既定の動きと同じ判定。登録した読み・Markdown の記号は除く)。
+    /// </summary>
+    private static bool SpaceEndsEnglishWord(CompositionInput input, CompositionEnv env) =>
+        !CompositionConversion.HasRegisteredReading(input, env) && !SpaceCommitsMarkdownMarker(input) &&
+        (SpaceCommitsAlphanumeric(input, env) || CompositionCommit.EndsWithEnglish(input, env) || SpaceCommitsAutoEnglish(input, env) || NumberAfterAddedSpace(input));
+
+    /// <summary>入力中に足した空白の後が数字だけか (I have 2 cats の 2。英文の途中の数字は、英語の語と同じく空白を足す)。</summary>
+    private static bool NumberAfterAddedSpace(CompositionInput input)
+    {
+        var raw = CompositionText.Raw(input.Text);
+        var space = raw.LastIndexOf(' ');
+        return input.Text.Mode == DisplayMode.Auto && space > 0 && raw[(space + 1)..] is { Length: > 0 } last && last.All(char.IsAsciiDigit);
+    }
 
     private static bool SpaceCommitsMarkdownMarker(CompositionInput input) => input.Text.Mode == DisplayMode.Auto && CompositionText.IsMarkdownMarker(input.Text);
 

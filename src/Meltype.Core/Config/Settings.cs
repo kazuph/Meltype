@@ -437,6 +437,10 @@ public sealed class Settings
      Description("「入力中のキーの役割を分ける」が ON でも、入力中のひらがな/カタカナ キーで ひらがな ⇔ カタカナ を切り替えません。入力中・変換中に押しても何もしません (確定もしません)。何も打っていないときは、今までどおり日本語入力にします。Mac の「かな」キーを、日本語に切り替えるキーとして使うときに。")]
     public bool KanaKeyOnlySwitchesMode { get; set; }
 
+    [Category("8. キー操作"), DisplayName("英語の入力中の Space は空白にする"),
+     Description("英語と判定した語を打っている途中で Space を押すと、確定せずに半角空白を入力中に足します (Google 日本語入力の英字入力と同じ)。続けて打った語とまとめて Enter で確定します。日本語として変換したいときは、Shift + Space か変換キーを押します。「入力中のキーの役割を分ける」の Space の動作より優先します。")]
+    public bool SpaceInEnglishInput { get; set; }
+
     [Category("8. キー操作"), DisplayName("無変換でカタカナを切り替える"), Platforms(Platform.Windows | Platform.Linux),
      Description("入力中に無変換キーを押すたびに、ひらがな → 全角カタカナ → 半角カタカナ → ひらがな の順に切り替えます。「入力中のキーの役割を分ける」の無変換キーの動作より優先します。")]
     public bool NonConvertCyclesKana { get; set; }

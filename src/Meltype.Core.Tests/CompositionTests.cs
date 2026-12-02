@@ -255,6 +255,7 @@ internal static class CompositionTests
         public bool ContinueAfterConversion { get => Settings.ContinueAfterConversion; set => Settings.ContinueAfterConversion = value; }
         public bool Learning { get => Settings.LearningEnabled; set => Settings.LearningEnabled = value; }
         public bool SeparateKeyRoles { get => Settings.SeparateKeyRoles; set => Settings.SeparateKeyRoles = value; }
+        public bool SpaceInEnglishInput { get => Settings.SpaceInEnglishInput; set => Settings.SpaceInEnglishInput = value; }
         public bool NonConvertCyclesKana { get => Settings.NonConvertCyclesKana; set => Settings.NonConvertCyclesKana = value; }
         public bool EnglishFirstInput { get => Settings.EnglishFirstInput; set => Settings.EnglishFirstInput = value; }
         public bool ConsonantAbbreviations { get => Settings.ConsonantAbbreviations; set => Settings.ConsonantAbbreviations = value; }
@@ -658,6 +659,34 @@ internal static class CompositionTests
             j.Press(VirtualKeys.Space);
             Assert.True(j.Host.View!.Candidates.Contains(split), $"「{typed}」: " + string.Join(" ", j.Host.View!.Candidates));
         }
+    }
+
+    [Test]
+    public static void SpaceInEnglishInput_AddsASpaceWithoutCommitting()
+    {
+        // 英語の語の後の Space は、確定せずに入力中に空白を足す。Enter でまとめて確定する
+        var k = new Keyboard { SpaceInEnglishInput = true };
+        k.Type("Apple Watch");
+        Assert.Equal("", k.Host.Document, "Space で確定しない");
+        Assert.Equal("Apple Watch", k.Showing);
+        k.Press(VirtualKeys.Return);
+        Assert.Equal("Apple Watch", k.Host.Document);
+        // 日本語の語の後の Space は今までどおり変換する
+        k = new Keyboard { SpaceInEnglishInput = true };
+        k.Type("kyouha\n");
+        Assert.Equal("きょうは", k.Host.Document);
+        // 「入力中のキーの役割を分ける」が ON でも、英語の語の後は空白
+        k = new Keyboard { SpaceInEnglishInput = true, SeparateKeyRoles = true };
+        k.Type("Apple Watch\n");
+        Assert.Equal("Apple Watch", k.Host.Document);
+        // 英文の途中の数字の後も空白
+        k = new Keyboard { SpaceInEnglishInput = true };
+        k.Type("I have 2 cats\n");
+        Assert.Equal("I have 2 cats", k.Host.Document);
+        // 設定が OFF なら今までどおり (Space で確定して空白)
+        k = new Keyboard();
+        k.Type("Apple ");
+        Assert.Equal("Apple ", k.Host.Document);
     }
 
     [Test]
