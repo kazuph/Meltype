@@ -180,6 +180,30 @@ struct EventTests {
    _=key(controller,client,"",code:UInt16(kVK_JIS_Eisu));type(controller,client,"ka");equal(client.document,"ka")
    _=key(controller,client,"",code:UInt16(kVK_JIS_Kana));type(controller,client,"ka");_=key(controller,client,"",code:UInt16(kVK_F6));_=key(controller,client,"\r",code:UInt16(kVK_Return));equal(client.document,"ka か")
   }
+  check("Shift+JIS Kana/Eisu never inserts space") { controller,client in
+   // 実機の macOS は JIS かな・英数キーの characters に半角空白 " " を持つ
+   precondition(key(controller,client," ",code:UInt16(kVK_JIS_Kana),flags:.shift))
+   equal(client.document,"")
+   type(controller,client,"ka")
+   precondition(key(controller,client," ",code:UInt16(kVK_JIS_Kana),flags:.shift))
+   equal(client.document,"")
+   equal(client.marked,"か")
+   precondition(key(controller,client," ",code:UInt16(kVK_JIS_Eisu),flags:.shift))
+   equal(client.document,"か")
+   equal(client.marked,"")
+   type(controller,client,"a")
+   equal(client.document,"かa")
+   precondition(key(controller,client," ",code:UInt16(kVK_JIS_Kana),flags:.shift))
+   equal(client.document,"かa")
+   // Option+かな もスペースを漏らさない
+   precondition(key(controller,client," ",code:UInt16(kVK_JIS_Kana),flags:.option))
+   equal(client.document,"かa")
+   // 認証ダイアログでも JIS かな・英数キーからスペースを漏らさない
+   client.appID = "com.apple.SecurityAgent"
+   precondition(key(controller,client," ",code:UInt16(kVK_JIS_Kana),flags:.shift))
+   precondition(key(controller,client," ",code:UInt16(kVK_JIS_Eisu)))
+   equal(client.document,"かa")
+  }
   check("Command shortcut commits once") { controller,client in
    type(controller,client,"@kuraido");precondition(!key(controller,client,"a",flags:.command));equal(client.document,"@kuraido");equal(client.marked,"")
   }

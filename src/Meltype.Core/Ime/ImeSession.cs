@@ -352,6 +352,9 @@ internal static class ImeSession
         var composing = IsComposing(state);
         var modifiers = Modifiers(key);
         var plain = modifiers == ShortcutModifiers.None;
+        // Mac の JIS 英数・かなキーは空白の文字 (0x20) を持つため、Shift 併用 (大文字・記号直後のロールオーバーなど) で
+        // アプリに通すと空白が挿入される。Ctrl・Alt・Command の無い Shift 併用もモード切り替えとして扱う
+        var plainOrShift = (modifiers & ~ShortcutModifiers.Shift) == ShortcutModifiers.None;
         var vk = key.Vk != 0 ? ToggleShortcut.NormalizeKey(key.Vk) : VirtualKeyOf(key.Ch);
         // 左右の Alt の押下は、単独押しかを見分けるためだけに受け取る (変換中の文字はそのまま。アプリに通す)
         if (vk is VirtualKeys.LMenu or VirtualKeys.RMenu)
@@ -361,15 +364,15 @@ internal static class ImeSession
         }
         var toggle = settings.EffectiveToggleShortcuts.Any(shortcut => shortcut.Matches(vk, modifiers));
         // 押しっぱなしで、入力モードを何度も切り替えない
-        if (key.Repeat && (toggle || plain && vk is ToggleShortcut.Hankaku or VirtualKeys.OemAttn or VirtualKeys.Kana)) return Consumed;
+        if (key.Repeat && (toggle || plain && vk == ToggleShortcut.Hankaku || plainOrShift && vk is VirtualKeys.OemAttn or VirtualKeys.Kana)) return Consumed;
         if (toggle && !composing) return Switch(state, env, !ShowsJapanese(state, before), before, toggle: true);
         // 入力中は変換ボックスの英字表示の切り替え。変換中は変換ボックスのキーとして使う (Shift+Space は「前の候補へ」)
         if (toggle && !IsConverting(state)) return ComposeKey(state, env, VirtualKeys.Kanji, null, false, false, false, false);
         // ロックのキーは文字を入れないので、打ちかけに触らずにアプリに通す (切り替えキーに登録したものは、上で切り替えに使った)
         if (IsLockKey(vk)) return PassThrough(state, env);
         if (vk == ToggleShortcut.Hankaku && !key.Ctrl && !key.Alt && !composing) return Consumed;
-        if (vk == VirtualKeys.OemAttn && plain) return Switch(state, env, false, before, toggle: false);
-        if (vk is VirtualKeys.Kana or VirtualKeys.Convert or VirtualKeys.NonConvert && plain)
+        if (vk == VirtualKeys.OemAttn && plainOrShift) return Switch(state, env, false, before, toggle: false);
+        if (vk == VirtualKeys.Kana && plainOrShift || vk is VirtualKeys.Convert or VirtualKeys.NonConvert && plain)
         {
             if (HandleRoleKey(state, env, vk) is { } role) return role;
             // 日本語で入力中のかなは、もう日本語なので何もしない (確定もしない。Mozc の Mac 版と同じ)。

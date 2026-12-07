@@ -83,6 +83,12 @@ enum KeyMapping {
         }
     }
 
+    /// JIS キーボードの英数・かなキーか。macOS の配列上 characters に半角空白 (0x20) を持つため、
+    /// IMK からアプリに落とすと空白が入力されてしまう。
+    static func isJisModeKey(_ keyCode: UInt16) -> Bool {
+        Int(keyCode) == kVK_JIS_Eisu || Int(keyCode) == kVK_JIS_Kana
+    }
+
     /// 文字の無いキーと、テンキーの数字・記号の仮想キーコード。そのほかの文字を入力するキーなら 0。
     static func virtualKey(for event: NSEvent) -> Int32 {
         if let key = operationVirtualKey(for: event.keyCode) { return key }

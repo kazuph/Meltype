@@ -73,4 +73,17 @@ final class KeyMappingTests: XCTestCase {
             XCTAssertEqual(KeyMapping.text(for: input), text)
         }
     }
+
+    func testJisModeKeysHaveNoTextAndAreRecognized() {
+        for (keyCode, expectedVk) in [(kVK_JIS_Eisu, Int32(0xF0)), (kVK_JIS_Kana, Int32(0x15))] {
+            XCTAssertTrue(KeyMapping.isJisModeKey(UInt16(keyCode)))
+            for flags: NSEvent.ModifierFlags in [[], .shift, .option, .command, .control] {
+                let input = event(keyCode, " ", flags: flags)
+                XCTAssertEqual(KeyMapping.virtualKey(for: input), expectedVk)
+                XCTAssertEqual(KeyMapping.text(for: input), "")
+            }
+        }
+        XCTAssertFalse(KeyMapping.isJisModeKey(UInt16(kVK_Space)))
+        XCTAssertFalse(KeyMapping.isJisModeKey(UInt16(kVK_ANSI_A)))
+    }
 }

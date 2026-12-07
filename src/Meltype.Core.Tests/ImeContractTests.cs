@@ -498,6 +498,33 @@ internal static class ImeContractTests
     }
 
     [Test]
+    public static void ShiftWithEisuOrKana_DoesNotPassThrough()
+    {
+        var front = new Front();
+        // 日本語・非入力中の Shift+かな はアプリに通さない (Mac では通すと空白が入る)
+        var idleKana = front.Key(VirtualKeys.Kana, shift: true);
+        Assert.True(Consumed(idleKana) && front.Open, "日本語・非入力中の Shift+かな は消費\n" + front.Trace);
+        // 日本語・入力中の Shift+かな は確定もせず消費
+        front.Type("ka");
+        var composingKana = front.Key(VirtualKeys.Kana, shift: true);
+        Assert.True(Consumed(composingKana) && front.Open && front.Document == "" && front.Composition["t1"] == "か",
+            "入力中の Shift+かな は確定せず消費\n" + front.Trace);
+        // Shift+英数 は確定してから英数へ切り替え、アプリに通さない
+        var composingEisu = front.Key(VirtualKeys.OemAttn, shift: true);
+        Assert.True(Consumed(composingEisu) && !front.Open && front.Document == "か" && front.Composition["t1"] is null,
+            "入力中の Shift+英数 は確定して英数\n" + front.Trace);
+        // 英数中の Shift+英数 は消費して英数のまま
+        var directEisu = front.Key(VirtualKeys.OemAttn, shift: true);
+        Assert.True(Consumed(directEisu) && !front.Open, "英数中の Shift+英数 は消費\n" + front.Trace);
+        // 英数中の Shift+かな は日本語へ切り替え、アプリに通さない
+        var directKana = front.Key(VirtualKeys.Kana, shift: true);
+        Assert.True(Consumed(directKana) && front.Open && Japanese(directKana), "英数中の Shift+かな は日本語へ切り替え\n" + front.Trace);
+        // リピートでも消費する
+        var repeatKana = front.Send($"{{\"version\":{ImeHost.Version},\"type\":\"KeyPressed\",\"instance\":\"t1\",\"key\":{{\"vk\":{VirtualKeys.Kana},\"shift\":true,\"repeat\":true}}}}");
+        Assert.True(Consumed(repeatKana) && front.Open, "Shift+かな のリピートも消費\n" + front.Trace);
+    }
+
+    [Test]
     public static void KanaKeyOnlySwitchesMode_KeepsKanaOutOfTheKeyRoles()
     {
         // 「入力中のキーの役割を分ける」が ON でも、入力中のかなキーは何もしない (ひらがな ⇔ カタカナにしない・確定しない)
