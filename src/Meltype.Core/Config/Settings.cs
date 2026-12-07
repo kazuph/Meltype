@@ -449,6 +449,10 @@ public sealed class Settings
      Description("自動判定をせず、打った英字をそのまま入力中にします (Space は空白、Enter は英字のまま確定)。日本語にしたい語は、変換キーか ↓ を押すと、ローマ字として読んで変換します。コマンドを多く打つ使い方向けで、Microsoft IME の「主に英語を入力する」と同じ動きです。")]
     public bool EnglishFirstInput { get; set; }
 
+    [Category("4. 判定"), DisplayName("英単語のすぐ後ろに続けて打った語は日本語にする"),
+     Description("確定した英単語のすぐ後ろに、空白を入れずに小文字で打ち始めた語を、日本語の続きとして読みます (Claude Code + deno → Claude Codeでの)。英語とも日本語とも読める語 (deno = での・none = のね) が、ここでは英語になりません。ローマ字として読めない英単語 (push)・英単語の後ろに空白を入れて打ったとき (Claude Code deno)・大文字で始めたとき (Deno)・記号から打ち始めたとき (,) は、今までどおりです。")]
+    public bool JapaneseRightAfterEnglishWord { get; set; }
+
     [Category("6. 候補"), DisplayName("子音の略入力を候補に出す"),
      Description("子音だけの略入力 (ast → 明日、ngt → ノート など) を、変換の候補に出します。候補は同梱の candidates.txt の英字の読みから出します。既定は OFF です。")]
     public bool ConsonantAbbreviations { get; set; }

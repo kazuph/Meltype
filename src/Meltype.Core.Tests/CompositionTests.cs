@@ -256,6 +256,7 @@ internal static class CompositionTests
         public bool Learning { get => Settings.LearningEnabled; set => Settings.LearningEnabled = value; }
         public bool SeparateKeyRoles { get => Settings.SeparateKeyRoles; set => Settings.SeparateKeyRoles = value; }
         public bool SpaceInEnglishInput { get => Settings.SpaceInEnglishInput; set => Settings.SpaceInEnglishInput = value; }
+        public bool JapaneseRightAfterEnglishWord { get => Settings.JapaneseRightAfterEnglishWord; set => Settings.JapaneseRightAfterEnglishWord = value; }
         public bool NonConvertCyclesKana { get => Settings.NonConvertCyclesKana; set => Settings.NonConvertCyclesKana = value; }
         public bool EnglishFirstInput { get => Settings.EnglishFirstInput; set => Settings.EnglishFirstInput = value; }
         public bool ConsonantAbbreviations { get => Settings.ConsonantAbbreviations; set => Settings.ConsonantAbbreviations = value; }
@@ -659,6 +660,55 @@ internal static class CompositionTests
             j.Press(VirtualKeys.Space);
             Assert.True(j.Host.View!.Candidates.Contains(split), $"「{typed}」: " + string.Join(" ", j.Host.View!.Candidates));
         }
+    }
+
+    [Test]
+    public static void JapaneseRightAfterEnglishWord_ReadsTheNextWordAsJapanese()
+    {
+        // 英単語のすぐ後ろ (空白なし) に小文字で続けて打った語は日本語の続き (Claude Code + での)
+        var k = new Keyboard { JapaneseRightAfterEnglishWord = true };
+        k.Type("Claude Code\n");
+        k.Type("deno\n");
+        Assert.Equal("Claude Codeでの", k.Host.Document);
+        k = new Keyboard { JapaneseRightAfterEnglishWord = true };
+        k.Type("hello\n");
+        k.Type("none\n");
+        Assert.Equal("helloのね", k.Host.Document);
+        // 設定が OFF なら今までどおり英語
+        k = new Keyboard();
+        k.Type("Claude Code\n");
+        k.Type("deno\n");
+        Assert.Equal("Claude Codedeno", k.Host.Document);
+        // 英単語の後ろに空白を入れて打ったら英語のまま (英文の続き)
+        k = new Keyboard { JapaneseRightAfterEnglishWord = true };
+        k.Type("Claude ");
+        k.Type("deno ");
+        Assert.Equal("Claude deno ", k.Host.Document);
+        // 大文字で始めた語は今までどおり英語
+        k = new Keyboard { JapaneseRightAfterEnglishWord = true };
+        k.Type("Claude\n");
+        k.Type("Deno\n");
+        Assert.Equal("ClaudeDeno", k.Host.Document);
+        // ローマ字として読めない英単語は英語のまま
+        k = new Keyboard { JapaneseRightAfterEnglishWord = true };
+        k.Type("Claude Code\n");
+        k.Type("push\n");
+        Assert.Equal("Claude Codepush", k.Host.Document);
+        // 記号から打ち始めたら今までどおり (英文の , は半角)
+        k = new Keyboard { JapaneseRightAfterEnglishWord = true };
+        k.Type("Hello\n");
+        k.Type(",\n");
+        Assert.Equal("Hello,", k.Host.Document);
+        // 日本語の後ろは今までどおり日本語
+        k = new Keyboard { JapaneseRightAfterEnglishWord = true };
+        k.Type("kyou\n");
+        k.Type("deno\n");
+        Assert.Equal("きょうでの", k.Host.Document);
+        // 「英語の入力中の Space は空白にする」と一緒でも、英単語のすぐ後ろの deno は Space で空白を足さない
+        k = new Keyboard { JapaneseRightAfterEnglishWord = true, SpaceInEnglishInput = true };
+        k.Type("Claude Code\n");
+        k.Type("deno ");
+        Assert.Equal("での", k.Showing);
     }
 
     [Test]

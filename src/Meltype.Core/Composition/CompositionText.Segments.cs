@@ -74,7 +74,7 @@ internal static partial class CompositionText
             .Append(env.Context().FollowingEnglish switch { true => 'E', false => 'J', null => '-' })
             .Append(env.Context().PrecedingEnglishSentence ? 'S' : '-').Append(env.Context().EndsWithEnglishAndSpace ? 'P' : '-').Append(state.KanaInput ? 'K' : '-')
             .Append(env.Context().PrecedingEnglishName ? 'N' : '-').Append(state.FullWidthParentheses ? 'W' : '-')
-            .Append(CompositionText.EffectiveManual(state, env) ? 'M' : '-').Append(':').Append(env.Detector.Memory?.Version ?? -1).Append(':').Append(LearningContext(env) switch { true => 'e', false => 'j', null => '-' });
+            .Append(CompositionText.EffectiveManual(state, env) ? 'M' : '-').Append(CompositionText.StartsRightAfterEnglishWord(state, env) ? 'G' : '-').Append(':').Append(env.Detector.Memory?.Version ?? -1).Append(':').Append(LearningContext(env) switch { true => 'e', false => 'j', null => '-' });
         return key.ToString();
     }
 
@@ -110,15 +110,26 @@ internal static partial class CompositionText
         return alternatives;
     }
 
+    /// <summary>
+    /// 設定「英単語のすぐ後ろに続けて打った語は日本語にする」で、入力を日本語の続きとして区切るか:
+    /// キャレットのすぐ前が英字 (空白なし。Claude Code・GitHub) で、小文字の英字から打ち始めたとき (deno → Claude Codeでの)。
+    /// 空白の後ろ (英文の続き)・記号や数字から打ち始めたとき (, ! は英文の句読点)・大文字で始めたとき (Deno) は、今までどおりの文脈で区切る。
+    /// </summary>
+    private static bool StartsRightAfterEnglishWord(CompositionTextState state, TextEnv env) =>
+        env.Settings.JapaneseRightAfterEnglishWord && !state.KanaInput && env.Context().PrecedingText is [.., var last] && char.IsAsciiLetter(last) &&
+        CompositionText.Raw(state) is [var first, ..] && char.IsAsciiLetterLower(first);
+
     /// <summary>英単語のすぐ後ろの , . を句読点にするか (設定「英字の後ろの , . も句読点にする」)。キャレットの前が空白で終わる英語なら英文の続きなので半角のまま。</summary>
     private static bool PunctuatesAfterEnglish(TextEnv env) => env.Settings.JapanesePunctuationAfterEnglish && !env.Context().EndsWithEnglishAndSpace;
 
     /// <summary>保護区間を英字のまま区切る。保護区間があれば別案は出さない (1 案だけ)。</summary>
     private static IReadOnlyList<IReadOnlyList<CompositionSegment>> SegmentWithProtection(CompositionTextState state, TextEnv env, IReadOnlyList<CompositionUnit> units, List<Func<string>> reasons, int count)
     {
+        var preceding = CompositionText.StartsRightAfterEnglishWord(state, env) ? false : env.Context().PrecedingEnglish;
+        if (preceding != env.Context().PrecedingEnglish) reasons.Add(() => "設定「英単語のすぐ後ろに続けて打った語は日本語にする」: 英単語のすぐ後ろに続けて打ったので、日本語の続きとして区切る");
         var spans = CompositionText.ProtectedSpans(state);
         if (spans.Count == 0)
-            return env.Detector.SegmentAlternatives(LearningContext(env), units, CompositionText.Pending(state), env.Context().PrecedingEnglish, env.Context().FollowingEnglish, CompositionText.EffectiveManual(state, env), env.Context().PrecedingEnglishSentence, state.KanaInput, CompositionText.PunctuatesAfterEnglish(env), count, reasons);
+            return env.Detector.SegmentAlternatives(LearningContext(env), units, CompositionText.Pending(state), preceding, env.Context().FollowingEnglish, CompositionText.EffectiveManual(state, env), env.Context().PrecedingEnglishSentence, state.KanaInput, CompositionText.PunctuatesAfterEnglish(env), count, reasons);
         var raw = CompositionText.Raw(state);
         var result = new List<CompositionSegment>();
         var start = 0;
@@ -137,7 +148,7 @@ internal static partial class CompositionText
         {
             if (from == to) return;
             var gapUnits = CompositionText.UnitsInRawRange(state, env, units, from, to, out var pending);
-            var segments = env.Detector.Segment(LearningContext(env), gapUnits, pending, from == 0 ? env.Context().PrecedingEnglish : false,
+            var segments = env.Detector.Segment(LearningContext(env), gapUnits, pending, from == 0 ? preceding : false,
                 to == raw.Length ? env.Context().FollowingEnglish : false, CompositionText.EffectiveManual(state, env),
                 from == 0 && env.Context().PrecedingEnglishSentence, state.KanaInput, CompositionText.PunctuatesAfterEnglish(env), reasons);
             // 内部の区切りの子音は後の保護文字列とは結合しない。末尾の Pending は表示側が扱う。
