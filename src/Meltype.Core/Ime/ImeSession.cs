@@ -515,6 +515,8 @@ internal static class ImeSession
         var settings = env.App;
         if (state.Composition.Scene is not CompositionScene.WithInput input || Direct(state)) return null;
         if (!(settings.SeparateKeyRoles || vk == VirtualKeys.NonConvert && CompositionLifecycle.NonConvertCyclesKana(input, settings))) return null;
+        // 設定「ひらがな/カタカナ キーは日本語にするだけ」: かなキーは役割を分けない (入力中は何もしない)
+        if (vk == VirtualKeys.Kana && settings.KanaKeyOnlySwitchesMode) return null;
         return ComposeKey(state, env, vk, vk, null, false, false, false, false);
     }
 

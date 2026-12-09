@@ -278,6 +278,10 @@ public sealed class Settings
      Description("自動判定をせず、打った英字をそのまま入力中にします (Space は空白、Enter は英字のまま確定)。日本語にしたい語は、変換キーか ↓ を押すと、ローマ字として読んで変換します。コマンドを多く打つ使い方向けで、Microsoft IME の「主に英語を入力する」と同じ動きです。")]
     public bool EnglishFirstInput { get; set; }
 
+    [Category("英語 / 日本語の判定"), DisplayName("英単語のすぐ後ろに続けて打った語は日本語にする"),
+     Description("確定した英単語のすぐ後ろに、空白を入れずに小文字で打ち始めた語を、日本語の続きとして読みます (Claude Code + deno → Claude Codeでの)。英語とも日本語とも読める語 (deno = での・none = のね) が、ここでは英語になりません。ローマ字として読めない英単語 (push)・英単語の後ろに空白を入れて打ったとき (Claude Code deno)・大文字で始めたとき (Deno)・記号から打ち始めたとき (,) は、今までどおりです。")]
+    public bool JapaneseRightAfterEnglishWord { get; set; }
+
     [Category("英語 / 日本語の判定"), DisplayName("英数状態でもローマ字を検知"),
      Description("ON にすると、英数状態で単語の打ち始めがローマ字 (日本語) なら自動で日本語入力に戻します。OFF では英数状態を維持します。Mac 版では使えません。")]
     public bool DirectModeAutoDetect { get; set; }
@@ -428,6 +432,14 @@ public sealed class Settings
     [Category("キー操作"), DisplayName("入力中のキーの役割を分ける"),
      Description("入力中 (変換ボックスに文字があるとき) の Space・変換・無変換・ひらがな/カタカナ キーの役割を分けます。Space: 英語・日本語の判定にかかわらず候補を開く (英字で見えている語も、確定して空白を入れずに候補を出す)。変換: 日本語を優先して変換。無変換: 英字にする。ひらがな/カタカナ: ひらがな ⇔ カタカナ。確定は Enter です。何も打っていないときの各キーは今までどおりです。")]
     public bool SeparateKeyRoles { get; set; }
+
+    [Category("キー操作"), DisplayName("ひらがな/カタカナ キーは日本語にするだけ"),
+     Description("「入力中のキーの役割を分ける」が ON でも、入力中のひらがな/カタカナ キーで ひらがな ⇔ カタカナ を切り替えません。入力中・変換中に押しても何もしません (確定もしません)。何も打っていないときは、今までどおり日本語入力にします。Mac の「かな」キーを、日本語に切り替えるキーとして使うときに。")]
+    public bool KanaKeyOnlySwitchesMode { get; set; }
+
+    [Category("キー操作"), DisplayName("英語の入力中の Space は空白にする"),
+     Description("英語と判定した語を打っている途中で Space を押すと、確定せずに半角空白を入力中に足します (Google 日本語入力の英字入力と同じ)。続けて打った語とまとめて Enter で確定します。日本語として変換したいときは、Shift + Space か変換キーを押します。空白を足した後にもう一度 Space を押すと、日本語の多い候補を先に並べて変換します。日本語で終わる候補を選ぶと、足した空白は入りません。「入力中のキーの役割を分ける」の Space の動作より優先します。")]
+    public bool SpaceInEnglishInput { get; set; }
 
     [Category("キー操作"), DisplayName("無変換でカタカナを切り替える"), Platforms(Platform.Windows | Platform.Linux),
      Description("入力中に無変換キーを押すたびに、ひらがな → 全角カタカナ → 半角カタカナ → ひらがな の順に切り替えます。「入力中のキーの役割を分ける」の無変換キーの動作より優先します。")]

@@ -253,6 +253,8 @@ internal static class TypingHarness
         public bool Private { get; set; }
         public bool SeparateKeyRoles { get => Settings.SeparateKeyRoles; set => Settings.SeparateKeyRoles = value; }
         public bool NonConvertCyclesKana { get => Settings.NonConvertCyclesKana; set => Settings.NonConvertCyclesKana = value; }
+        public bool SpaceInEnglishInput { get => Settings.SpaceInEnglishInput; set => Settings.SpaceInEnglishInput = value; }
+        public bool JapaneseRightAfterEnglishWord { get => Settings.JapaneseRightAfterEnglishWord; set => Settings.JapaneseRightAfterEnglishWord = value; }
         public bool EnglishFirstInput { get => Settings.EnglishFirstInput; set => Settings.EnglishFirstInput = value; }
         public bool ConsonantAbbreviations { get => Settings.ConsonantAbbreviations; set => Settings.ConsonantAbbreviations = value; }
         public bool KeigoMode { get => Settings.KeigoMode; set => Settings.KeigoMode = value; }

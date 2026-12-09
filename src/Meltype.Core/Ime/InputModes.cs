@@ -48,7 +48,7 @@ internal static class InputModes
         }
         var toggle = settings.EffectiveToggleShortcuts.Any(shortcut => shortcut.Matches(vk, modifiers));
         // 押しっぱなしで、入力モードを何度も切り替えない
-        if (key.Repeat && (toggle || plain && vk is ToggleShortcut.Hankaku or VirtualKeys.OemAttn or VirtualKeys.Kana)) return ImeSession.Consumed;
+        if (key.Repeat && (toggle || IsModeKey(vk, modifiers))) return ImeSession.Consumed;
         // 明示的なモード切り替えでは、英数開始の読みを延長するためだけに残した打鍵を未確定扱いしない。
         if (toggle || plain && ModeKeys.Contains(vk)) CompositionDirectInput.ResumeNormalHold(state.Composition);
         // 変換中の切り替えキーは、変換ボックスのキーとして下で処理する
@@ -56,9 +56,19 @@ internal static class InputModes
         // ロックのキーは文字を入れないので、打ちかけに触らずにアプリに通す (切り替えキーに登録したものは、上で切り替えに使った)
         if (IsLockKey(vk)) return ImeSession.PassThrough(state, env);
         if (vk == ToggleShortcut.Hankaku && !key.Ctrl && !key.Alt && !ImeSession.IsComposing(state)) return ImeSession.Consumed;
-        if (vk == VirtualKeys.OemAttn && plain) return Switch(state, env, false, before, toggle: false);
-        return vk is VirtualKeys.Kana or VirtualKeys.Convert or VirtualKeys.NonConvert && plain ? RoleKey(state, env, key, vk, field, before) : null;
+        if (vk == VirtualKeys.OemAttn && PlainOrShift(modifiers)) return Switch(state, env, false, before, toggle: false);
+        return vk == VirtualKeys.Kana && PlainOrShift(modifiers) || vk is VirtualKeys.Convert or VirtualKeys.NonConvert && plain ? RoleKey(state, env, key, vk, field, before) : null;
     }
+
+    /// <summary>
+    /// 修飾キーが無いか、Shift だけか。Mac の JIS 英数・かなキーは空白の文字 (0x20) を持つため、Shift 併用 (大文字・記号直後のロールオーバーなど) で
+    /// アプリに通すと空白が挿入される。英数・かなは、Ctrl・Alt・Command の無い Shift 併用もモード切り替えとして扱う
+    /// </summary>
+    private static bool PlainOrShift(ShortcutModifiers modifiers) => (modifiers & ~ShortcutModifiers.Shift) == ShortcutModifiers.None;
+
+    /// <summary>押しっぱなしで入力モードを何度も切り替えないキー: 修飾キーの無い 半角/全角、修飾キーが無いか Shift だけの 英数・かな。</summary>
+    private static bool IsModeKey(int vk, ShortcutModifiers modifiers) =>
+        modifiers == ShortcutModifiers.None && vk == ToggleShortcut.Hankaku || PlainOrShift(modifiers) && vk is VirtualKeys.OemAttn or VirtualKeys.Kana;
 
     /// <summary>設定「入力モード切り替えキー」。入力中は変換ボックスの英字表示の切り替え。変換中は変換ボックスのキーとして使う (Shift+Space は「前の候補へ」)。</summary>
     private static Handled? ToggleKey(ImeSessionState state, ImeEnv env, string? before)
@@ -72,8 +82,11 @@ internal static class InputModes
     private static Handled? RoleKey(ImeSessionState state, ImeEnv env, ImeKey key, int vk, ImeField? field, string? before)
     {
         if (ImeSession.HandleRoleKey(state, env, vk) is { } role) return role;
-        // 入力中の無変換は、英数キーと同じく確定してから英数にする。入力中の変換・かなは変換ボックスのキー
-        var switches = ImeSession.IsComposing(state) ? vk == VirtualKeys.NonConvert
+        // 日本語で入力中のかなは、もう日本語なので何もしない (確定もしない。Mozc の Mac 版と同じ)。
+        // アプリにも通さない (Mac の JIS かなキーは空白の文字を持つので、通すと空白が入る)
+        if (ImeSession.IsComposing(state) && vk == VirtualKeys.Kana && !ImeSession.Direct(state)) return ImeSession.Unchanged(state, env) with { Consumed = true };
+        // 入力中の無変換は、英数キーと同じく確定してから英数にする。英数の判定中のかなは、確定してから日本語にする。入力中の変換は変換ボックスのキー
+        var switches = ImeSession.IsComposing(state) ? vk is VirtualKeys.NonConvert or VirtualKeys.Kana
             : !(vk == VirtualKeys.Convert && ShowsJapanese(state, before, env.App) && field?.Selection is { Length: > 0 });
         if (!switches || IsThumbKey(state, vk, env.App)) return null;
         return key.Repeat ? ImeSession.Consumed : Switch(state, env, vk != VirtualKeys.NonConvert, before, toggle: false);

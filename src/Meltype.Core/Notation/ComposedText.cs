@@ -95,5 +95,37 @@ internal sealed class ComposedText
     /// <summary>区間ごとに、長さを変えずに文字を置き換える (＊ → *)。</summary>
     public ComposedText MapChars(Func<string, string> map) => new([.. Spans.Select(s => s with { Text = map(s.Text) })]);
 
+    /// <summary>
+    /// 末尾の半角空白のうち、その前の文字が日本語 (ASCII でない文字) のときに除く数。それ以外は 0。
+    /// 入力中に足した空白 (設定「英語の入力中の Space は空白にする」) は英単語の区切りなので、変換して日本語で終わったら要らない (の日で␣ → の日で)。
+    /// 英字・数字・記号の後の空白 (Apple Watch␣) は区切りとして残す。
+    /// </summary>
+    public int SpaceAfterJapanese
+    {
+        get
+        {
+            var trimmed = Text.TrimEnd(' ');
+            return trimmed.Length > 0 && trimmed[^1] > 0x7F ? Text.Length - trimmed.Length : 0;
+        }
+    }
+
+    /// <summary>末尾の count 文字を除いた文字。区間の種類は残した文字のまま。</summary>
+    public ComposedText WithoutLast(int count)
+    {
+        if (count == 0) return this;
+        var spans = Spans.ToList();
+        while (count > 0)
+        {
+            var last = spans[^1];
+            spans.RemoveAt(spans.Count - 1);
+            if (last.Text.Length > count) spans.Add(last with { Text = last.Text[..^count] });
+            count -= Math.Min(count, last.Text.Length);
+        }
+        return new(spans);
+    }
+
+    /// <summary>末尾の、日本語の後の半角空白を除いた文字 (<see cref="SpaceAfterJapanese"/>)。</summary>
+    public ComposedText WithoutSpaceAfterJapanese() => WithoutLast(SpaceAfterJapanese);
+
     public override string ToString() => Text;
 }

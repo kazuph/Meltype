@@ -589,4 +589,113 @@ public static class TypingKeysTests
         plain = CompositionText.Append(plain, 'h');
         Assert.True(CompositionText.Display(CompositionText.Read(plain, plainEnv), plainEnv, final: false) != "にゅう", "表が無ければ ngh は にゅう にならない");
     }
+
+    [Fact]
+    public static void JapaneseRightAfterEnglishWord_ReadsTheNextWordAsJapanese()
+    {
+        // 英単語のすぐ後ろ (空白なし) に小文字で続けて打った語は日本語の続き (Claude Code + での)
+        var k = new Keyboard { JapaneseRightAfterEnglishWord = true };
+        k.Type("Claude Code\n");
+        k.Type("deno\n");
+        Assert.Equal("Claude Codeでの", k.Host.Document);
+        k = new Keyboard { JapaneseRightAfterEnglishWord = true };
+        k.Type("hello\n");
+        k.Type("none\n");
+        Assert.Equal("helloのね", k.Host.Document);
+        // 設定が OFF なら今までどおり英語
+        k = new Keyboard();
+        k.Type("Claude Code\n");
+        k.Type("deno\n");
+        Assert.Equal("Claude Codedeno", k.Host.Document);
+        // 英単語の後ろに空白を入れて打ったら英語のまま (英文の続き)
+        k = new Keyboard { JapaneseRightAfterEnglishWord = true };
+        k.Type("Claude ");
+        k.Type("deno ");
+        Assert.Equal("Claude deno ", k.Host.Document);
+        // 大文字で始めた語は今までどおり英語
+        k = new Keyboard { JapaneseRightAfterEnglishWord = true };
+        k.Type("Claude\n");
+        k.Type("Deno\n");
+        Assert.Equal("ClaudeDeno", k.Host.Document);
+        // ローマ字として読めない英単語は英語のまま
+        k = new Keyboard { JapaneseRightAfterEnglishWord = true };
+        k.Type("Claude Code\n");
+        k.Type("push\n");
+        Assert.Equal("Claude Codepush", k.Host.Document);
+        // 記号から打ち始めたら、設定が OFF のときと同じ
+        k = new Keyboard { JapaneseRightAfterEnglishWord = true };
+        k.Type("Hello\n");
+        k.Type(",\n");
+        var off = new Keyboard();
+        off.Type("Hello\n");
+        off.Type(",\n");
+        Assert.Equal(off.Host.Document, k.Host.Document);
+        // 日本語の後ろは今までどおり日本語
+        k = new Keyboard { JapaneseRightAfterEnglishWord = true };
+        k.Type("kyou\n");
+        k.Type("deno\n");
+        Assert.Equal("きょうでの", k.Host.Document);
+        // 「英語の入力中の Space は空白にする」と一緒でも、英単語のすぐ後ろの deno は Space で空白を足さない
+        k = new Keyboard { JapaneseRightAfterEnglishWord = true, SpaceInEnglishInput = true };
+        k.Type("Claude Code\n");
+        k.Type("deno ");
+        Assert.Equal("での", k.Showing);
+    }
+
+    [Fact]
+    public static void SpaceInEnglishInput_AddsASpaceWithoutCommitting()
+    {
+        // 英語の語の後の Space は、確定せずに入力中に空白を足す。Enter でまとめて確定する
+        var k = new Keyboard { SpaceInEnglishInput = true };
+        k.Type("Apple Watch");
+        Assert.Equal("", k.Host.Document, "Space で確定しない");
+        Assert.Equal("Apple Watch", k.Showing);
+        k.Press(VirtualKeys.Return);
+        Assert.Equal("Apple Watch", k.Host.Document);
+        // 日本語の語の後の Space は今までどおり変換する
+        k = new Keyboard { SpaceInEnglishInput = true };
+        k.Type("kyouha\n");
+        Assert.Equal("きょうは", k.Host.Document);
+        // 「入力中のキーの役割を分ける」が ON でも、英語の語の後は空白
+        k = new Keyboard { SpaceInEnglishInput = true, SeparateKeyRoles = true };
+        k.Type("Apple Watch\n");
+        Assert.Equal("Apple Watch", k.Host.Document);
+        // 英文の途中の数字の後も空白
+        k = new Keyboard { SpaceInEnglishInput = true };
+        k.Type("I have 2 cats\n");
+        Assert.Equal("I have 2 cats", k.Host.Document);
+        // 設定が OFF なら今までどおり (Space で確定して空白)
+        k = new Keyboard();
+        k.Type("Apple ");
+        Assert.Equal("Apple ", k.Host.Document);
+    }
+
+    [Fact]
+    public static void SpaceInEnglishInput_SecondSpaceConvertsJapaneseFirstWithoutTheSpace()
+    {
+        // nohide␣ (のhide に空白を足した) でもう一度 Space: 英字の少ない案を先に出し、日本語で終わる候補には足した空白を付けない
+        var k = new Keyboard { SpaceInEnglishInput = true };
+        k.Type("nohide ");
+        Assert.Equal("のhide ", k.Showing);
+        k.Type(" ");
+        var candidates = k.Host.View!.Candidates.Select(c => c.ToString()).ToList();
+        Assert.Equal("のひで", candidates[0], string.Join(" | ", candidates));
+        Assert.Equal("のひで", k.Showing);
+        k.Press(VirtualKeys.Return);
+        Assert.Equal("のひで", k.Host.Document);
+
+        // 英語で終わる候補 (のhide) を選んだら、足した空白は残す
+        k = new Keyboard { SpaceInEnglishInput = true };
+        k.Type("nohide  ");
+        var english = k.Host.View!.Candidates.Select(c => c.ToString()).ToList().IndexOf("のhide ");
+        Assert.True(english > 0, string.Join(" | ", k.Host.View!.Candidates));
+        k.SelectCandidate(english);
+        k.Press(VirtualKeys.Return);
+        Assert.Equal("のhide ", k.Host.Document);
+
+        // 空白を足していない変換 (日本語で終わる語の Space) の候補の順は今までどおり
+        k = new Keyboard { SpaceInEnglishInput = true };
+        k.Type("kyouha ");
+        Assert.Equal("今日は", k.Showing);
+    }
 }
