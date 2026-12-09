@@ -84,7 +84,8 @@ internal static class CompositionCommit
         var clauses = conversion?.ChosenClauses;
         // 区間分けの重みで決まらなかった確定の決まり。誤変換の報告をログから読み解けるよう、通った決まりを確定のログに書く (issue #1644)
         var rules = new List<string>();
-        var text = clauses is not null ? ClauseText.Composed(clauses) : LiveConversion.CommittedDisplay(input, env);
+        // 入力中に足した空白 (設定「英語の入力中の Space は空白にする」) は、日本語で終わる文にしたら確定しない (変換中の表示と同じ: ConvertingView)
+        var text = (clauses is not null ? ClauseText.Composed(clauses) : LiveConversion.CommittedDisplay(input, env)).WithoutSpaceAfterJapanese();
         if (clauses is null && ShownLettersInEnglishContext(input, env, text) is { } shown)
         {
             text = ComposedText.English(shown);

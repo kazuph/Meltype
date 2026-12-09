@@ -167,6 +167,22 @@ internal static class ClauseText
         : clause.IsEnglish ? ComposedText.Of(SpanKind.Japanese, candidate)
         : ComposedText.Converted(clause.Reading, candidate);
 
+    /// <summary>
+    /// 文節ごとの文字から、文の末尾の日本語の後の半角空白を除く (確定する文字 <see cref="ComposedText.WithoutSpaceAfterJapanese"/> と同じ表示にする)。
+    /// 空白は最後の文節にあるとは限らない (の | ひで | ␣ の ␣ だけの文節) ので、後ろの文節から順に除く。
+    /// </summary>
+    internal static List<ComposedText> WithoutSpaceAfterJapanese(List<ComposedText> clauses)
+    {
+        var remove = ComposedText.Concat(clauses).SpaceAfterJapanese;
+        for (var i = clauses.Count - 1; i >= 0 && remove > 0; i--)
+        {
+            var count = Math.Min(remove, clauses[i].Length);
+            clauses[i] = clauses[i].WithoutLast(count);
+            remove -= count;
+        }
+        return clauses;
+    }
+
     /// <summary>文節の文字。</summary>
     internal static ComposedText Composed(IEnumerable<ChosenClause> clauses) => ComposedText.Concat(clauses.Select(c => Candidate(c.Clause, c.Text)));
 }

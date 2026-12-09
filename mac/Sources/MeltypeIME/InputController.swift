@@ -186,7 +186,14 @@ final class MeltypeInputController: IMKInputController, ModeServiceTarget {
     override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
         guard let event, event.type == .keyDown || event.type == .flagsChanged && Int(event.keyCode) == kVK_CapsLock,
               let client = sender as? IMKTextInput else { return false }
-        return send("KeyPressed", client: client, keyEvent: event)?.result.consumed ?? false
+        let consumed = send("KeyPressed", client: client, keyEvent: event)?.result.consumed ?? false
+        // ワークアラウンド: macOS の JIS 英数・かなキーは characters に半角空白 (0x20) を持つ。
+        // Core がアプリに通す判断をした場合 (Option 併用・パスワード欄・アプリ別設定で OFF など) でも、
+        // Command・Control が無ければ IMK に false を返さず消費し、アプリに空白が入るのを防ぐ。
+        if !consumed && KeyMapping.isJisModeKey(event.keyCode) && event.modifierFlags.intersection([.command, .control]).isEmpty {
+            return true
+        }
+        return consumed
     }
 
     private func key(of event: NSEvent) -> [String: Any] {

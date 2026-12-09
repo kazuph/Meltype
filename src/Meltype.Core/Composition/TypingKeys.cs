@@ -68,6 +68,11 @@ internal static class TypingKeys
         }
         // Shift+Space: 英語と判定した語でも、ローマ字として読んで変換する (go → 語、camera → かめら)。
         if (key.Shift) Convert(state, scene, env, input.Text, ConversionTrigger.Space, preferJapanese: true);
+        // 設定「英語の入力中の Space は空白にする」: 英語と判定した語で終わっているなら、確定せずに半角空白を入力中に足す
+        // (Google 日本語入力の英字入力と同じ。続けて打った語とまとめて Enter で確定する)
+        else if (env.Settings.SpaceInEnglishInput && scene is CompositionScene.Typing && !CompositionLifecycle.IsProtectedInput(scene) &&
+                 CompositionText.Settle(input.Text) is var settled && SpaceEndsEnglishWord(settled, env))
+            Set(state, scene, input with { Text = CompositionText.Append(settled, ' ') });
         // 設定「入力中のキーの役割を分ける」: Space は英語・日本語の判定にかかわらず候補を開く (英字のまま確定して空白を入れない)。
         // 英字で見えている語も、英字を最初の候補に残し、ローマ字として読めれば日本語の候補も選べる (issue #199)
         else if (env.Settings.SeparateKeyRoles && !CompositionLifecycle.IsProtectedInput(scene)) Convert(state, scene, env, input.Text, ConversionTrigger.Space);
@@ -272,6 +277,21 @@ internal static class TypingKeys
     /// 例: hello (英語と判定) → true、kana → false。Tab で変換を始めるかの判定にも使う。
     /// </summary>
     private static bool SpaceCommitsAsEnglish(CompositionTextState text, CompositionEnv env) => SpaceCommitsAlphanumeric(text, env) || CompositionCommit.EndsWithEnglish(text, env) || SpaceCommitsAutoEnglish(text, env);
+
+    /// <summary>
+    /// Space を押したとき、変換せずに英語として確定する語で終わっているか (Space の既定の動きと同じ判定。登録した読み・関数記法・Markdown の記号は除く)。
+    /// </summary>
+    private static bool SpaceEndsEnglishWord(CompositionTextState text, CompositionEnv env) =>
+        !StartsConversionDespiteEnglish(text, env) && !(text.Mode == DisplayMode.Auto && CompositionText.IsMarkdownMarker(text)) &&
+        (SpaceCommitsAsEnglish(text, env) || NumberAfterAddedSpace(text, env));
+
+    /// <summary>入力中に足した空白の後が数字だけか (I have 2 cats の 2。英文の途中の数字は、英語の語と同じく空白を足す)。</summary>
+    private static bool NumberAfterAddedSpace(CompositionTextState text, CompositionEnv env)
+    {
+        var raw = CompositionText.Raw(CompositionText.Read(text, env));
+        var space = raw.LastIndexOf(' ');
+        return text.Mode == DisplayMode.Auto && space > 0 && raw[(space + 1)..] is { Length: > 0 } last && last.All(char.IsAsciiDigit);
+    }
 
     private static bool SpaceCommitsMarkdownMarker(CompositionInput input) => input.Text.Mode == DisplayMode.Auto && CompositionText.IsMarkdownMarker(input.Text);
 

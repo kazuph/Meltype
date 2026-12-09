@@ -45,10 +45,12 @@ internal static class ConvertingPresentation
         // 出している文節に Zenzai の答えがあれば、説明の頭に「Zenzai」と出す (学習・選び直しで変わった文節は数えない。issue #1152)
         var zenzai = conversion.ChosenClauses.Any(c => c.ZenzaiText is { } z && c.Text == z);
         var contextHint = ViewParts.JoinHints(env.Settings.KeigoMode ? "リアルタイム敬語変換 ON" : null, zenzai ? "Zenzai" : null);
-        var clauses = conversion.ChosenClauses.Select(c => ClauseText.Composed([c])).ToList();
+        var clauses = ClauseText.WithoutSpaceAfterJapanese(conversion.ChosenClauses.Select(c => ClauseText.Composed([c])).ToList());
+        // 最後の文節の候補も、確定するときと同じく日本語の後の空白を見せない (の日で␣ → の日で)。空白だけの候補はそのまま
+        var last = conversion.Selected == clauses.Count - 1;
         return new ComposedView(
             ComposedText.Concat(clauses),
-            [.. selected.Candidates.Select(c => ClauseText.Candidate(selected.Clause, c))],
+            [.. selected.Candidates.Select(c => last ? ClauseText.Candidate(selected.Clause, c).WithoutSpaceAfterJapanese() : ClauseText.Candidate(selected.Clause, c))],
             selected.Index,
             true,
             ViewParts.PrependContextHint(contextHint, "←→ 文節　Space/↓ 候補　1〜9 選択　Shift+←→ 区切り　Enter 確定　Esc 戻る"),
