@@ -67,10 +67,12 @@ internal static class CompositionPresentation
         if (!selected.Expanded) CompositionConversion.Expand(env, selected);
         // 出している文節に Zenzai の答えがあれば、説明の頭に「Zenzai」と出す (学習・選び直しで変わった文節は数えない。issue #1152)
         var zenzai = conversion.Clauses.Any(c => c.ZenzaiText is { } z && c.Text == z);
-        var clauses = conversion.Clauses.Select(c => Composed([c])).ToList();
+        var clauses = WithoutSpaceAfterJapanese(conversion.Clauses.Select(c => Composed([c])).ToList());
+        // 最後の文節の候補も、確定するときと同じく日本語の後の空白を見せない (の日で␣ → の日で)。空白だけの候補はそのまま
+        var last = conversion.Selected == conversion.Clauses.Count - 1;
         return new ComposedView(
             ComposedText.Concat(clauses),
-            [.. selected.Candidates.Select(c => Candidate(selected, c))],
+            [.. selected.Candidates.Select(c => last ? Candidate(selected, c).WithoutSpaceAfterJapanese() : Candidate(selected, c))],
             selected.Index,
             true,
             (zenzai ? "Zenzai · " : "") + "←→ 文節　Space/↓ 候補　1〜9 選択　Shift+←→ 区切り　Enter 確定　Esc 戻る",
@@ -227,6 +229,22 @@ internal static class CompositionPresentation
             ? (kana, afterEnglish, shown) => CompositionConversion.CountsAsLive(kana) ? Composed(CompositionConversion.ConvertJapaneseSegment(input, env, kana, afterEnglish, CompositionConversion.SegmentBefore(env, shown), zenzai: true)) : ComposedText.Kana(kana)
             : null))
         : CurrentComposed(input, env, final: true);
+
+    /// <summary>
+    /// 文節ごとの文字から、文の末尾の日本語の後の半角空白を除く (確定する文字 <see cref="ComposedText.WithoutSpaceAfterJapanese"/> と同じ表示にする)。
+    /// 空白は最後の文節にあるとは限らない (の | ひで | ␣ の ␣ だけの文節) ので、後ろの文節から順に除く。
+    /// </summary>
+    private static List<ComposedText> WithoutSpaceAfterJapanese(List<ComposedText> clauses)
+    {
+        var remove = ComposedText.Concat(clauses).SpaceAfterJapanese;
+        for (var i = clauses.Count - 1; i >= 0 && remove > 0; i--)
+        {
+            var count = Math.Min(remove, clauses[i].Length);
+            clauses[i] = clauses[i].WithoutLast(count);
+            remove -= count;
+        }
+        return clauses;
+    }
 
     /// <summary>文節の文字。</summary>
     internal static ComposedText Composed(IEnumerable<Clause> clauses) => ComposedText.Concat(clauses.Select(c => Candidate(c, c.Text)));

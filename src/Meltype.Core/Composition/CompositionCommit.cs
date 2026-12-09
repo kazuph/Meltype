@@ -35,7 +35,8 @@ internal static class CompositionCommit
         var clauses = conversion?.Clauses;
         // 区間分けの重みで決まらなかった確定の決まり。誤変換の報告をログから読み解けるよう、通った決まりを確定のログに書く (issue #1644)
         var rules = new List<string>();
-        var text = clauses is not null ? CompositionPresentation.Composed(clauses) : CompositionPresentation.CommittedDisplay(input, env);
+        // 入力中に足した空白 (設定「英語の入力中の Space は空白にする」) は、日本語で終わる文にしたら確定しない (変換中の表示と同じ: ConvertingView)
+        var text = (clauses is not null ? CompositionPresentation.Composed(clauses) : CompositionPresentation.CommittedDisplay(input, env)).WithoutSpaceAfterJapanese();
         // 英語の文脈で英字だけに見えていた入力 (hello mata) は、確定するときに判定し直してかなにしない: 見えているとおりに確定する (issue #127)。
         // 文脈がない単独の語 (mine → みね) は、今までどおり確定時の判定に任せる
         if (clauses is null && input.Text.Mode == DisplayMode.Auto && !input.Text.KanaInput && env.Context().PrecedingEnglish == true && CompositionPresentation.CurrentDisplay(input, env, final: false) is { Length: > 0 } shown &&

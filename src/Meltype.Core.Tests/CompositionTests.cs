@@ -740,6 +740,35 @@ internal static class CompositionTests
     }
 
     [Test]
+    public static void SpaceInEnglishInput_SecondSpaceConvertsJapaneseFirstWithoutTheSpace()
+    {
+        // nohide␣ (のhide に空白を足した) でもう一度 Space: 英字の少ない案を先に出し、日本語で終わる候補には足した空白を付けない
+        var k = new Keyboard { SpaceInEnglishInput = true };
+        k.Type("nohide ");
+        Assert.Equal("のhide ", k.Showing);
+        k.Type(" ");
+        var candidates = k.Host.View!.Candidates.Select(c => c.ToString()).ToList();
+        Assert.Equal("のひで", candidates[0], string.Join(" | ", candidates));
+        Assert.Equal("のひで", k.Showing);
+        k.Press(VirtualKeys.Return);
+        Assert.Equal("のひで", k.Host.Document);
+
+        // 英語で終わる候補 (のhide) を選んだら、足した空白は残す
+        k = new Keyboard { SpaceInEnglishInput = true };
+        k.Type("nohide  ");
+        var english = k.Host.View!.Candidates.Select(c => c.ToString()).ToList().IndexOf("のhide ");
+        Assert.True(english > 0, string.Join(" | ", k.Host.View!.Candidates));
+        k.SelectCandidate(english);
+        k.Press(VirtualKeys.Return);
+        Assert.Equal("のhide ", k.Host.Document);
+
+        // 空白を足していない変換 (日本語で終わる語の Space) の候補の順は今までどおり
+        k = new Keyboard { SpaceInEnglishInput = true };
+        k.Type("kyouha ");
+        Assert.Equal("今日は", k.Showing);
+    }
+
+    [Test]
     public static void SeparateKeyRoles_ConvertNonConvertAndKanaKeys()
     {
         // 変換: 日本語を優先して変換する

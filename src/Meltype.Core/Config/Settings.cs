@@ -438,7 +438,7 @@ public sealed class Settings
     public bool KanaKeyOnlySwitchesMode { get; set; }
 
     [Category("8. キー操作"), DisplayName("英語の入力中の Space は空白にする"),
-     Description("英語と判定した語を打っている途中で Space を押すと、確定せずに半角空白を入力中に足します (Google 日本語入力の英字入力と同じ)。続けて打った語とまとめて Enter で確定します。日本語として変換したいときは、Shift + Space か変換キーを押します。「入力中のキーの役割を分ける」の Space の動作より優先します。")]
+     Description("英語と判定した語を打っている途中で Space を押すと、確定せずに半角空白を入力中に足します (Google 日本語入力の英字入力と同じ)。続けて打った語とまとめて Enter で確定します。日本語として変換したいときは、Shift + Space か変換キーを押します。空白を足した後にもう一度 Space を押すと、日本語の多い候補を先に並べて変換します。日本語で終わる候補を選ぶと、足した空白は入りません。「入力中のキーの役割を分ける」の Space の動作より優先します。")]
     public bool SpaceInEnglishInput { get; set; }
 
     [Category("8. キー操作"), DisplayName("無変換でカタカナを切り替える"), Platforms(Platform.Windows | Platform.Linux),

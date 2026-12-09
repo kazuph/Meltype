@@ -141,7 +141,10 @@ internal static class CompositionConversion
         var alternatives = utility is null && !asKana ? CompositionText.ConversionSegmentAlternatives(input.Text, env, MaxSegmentationAlternatives) : [segments];
         var clauses = BuildClauses(input, env, alternatives[0], preferJapanese, zenzai: true);
         if (clauses.Count == 0) return null;
-        if (alternatives.Count > 1 && WholeSentenceClause(input, env, [clauses, .. OtherAlternatives(input, env, alternatives, preferJapanese)]) is { } whole)
+        // 日本語にしたいと分かる変換 (Shift+Space・変換キー、英語の語の後に Space で空白を足してから、もう一度 Space を押した) は、英字の少ない案を先に並べる。
+        // 足した空白の後の Space は、英字のまま (空白を足した形) を見たうえで変換を選んだので、英字の案を先頭にしても選ばれない (nougabaguru␣ → 脳がバグる)
+        var japaneseFirst = preferJapanese || CompositionText.Raw(input.Text).EndsWith(' ');
+        if (alternatives.Count > 1 && WholeSentenceClause(input, env, [clauses, .. OtherAlternatives(input, env, alternatives, preferJapanese)], japaneseFirst) is { } whole)
             clauses = [whole];
         if (utility is not null) clauses = [WithUtility(input, env, clauses, utility, segments[0].Kana)];
         // 変換したあとに続けて打っていたら、前に選んでいた候補を同じ読みの文節で使う
@@ -228,13 +231,15 @@ internal static class CompositionConversion
     /// <summary>
     /// 区切りの案ごとの文節 (先頭がいちばん良い案) を、文全体の 1 つの文節にする。候補は案ごとの文 (botto → botと、ボット) の後ろに、
     /// 文節が 1 つの案のその文節の候補 (sushi → 寿司 の 鮨・すし)。案の文がすべて同じなら null。
+    /// japaneseFirst なら、案の文を英字の少ない順に並べる (同じ数なら区切りの軽い順のまま)。
     /// </summary>
-    private static Clause? WholeSentenceClause(CompositionInput input, CompositionEnv env, List<List<Clause>> alternatives)
+    private static Clause? WholeSentenceClause(CompositionInput input, CompositionEnv env, List<List<Clause>> alternatives, bool japaneseFirst)
     {
         var texts = new Dictionary<string, List<Clause>>(StringComparer.Ordinal);
         foreach (var clauses in alternatives) texts.TryAdd(string.Concat(clauses.Select(c => c.Text)), clauses);
         if (texts.Count < 2) return null;
-        var whole = new Clause(CompositionText.AllKana(input.Text, env, final: true), false, [.. texts.Keys]) { Raw = CompositionText.Raw(input.Text), Alternatives = texts };
+        IEnumerable<string> order = japaneseFirst ? texts.Keys.OrderBy(t => t.Count(char.IsAsciiLetter)) : texts.Keys;
+        var whole = new Clause(CompositionText.AllKana(input.Text, env, final: true), false, [.. order]) { Raw = CompositionText.Raw(input.Text), Alternatives = texts };
         AddSingleClauseCandidates(whole);
         return whole;
     }
